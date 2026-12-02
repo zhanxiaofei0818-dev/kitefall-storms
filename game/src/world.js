@@ -11,18 +11,18 @@ export function createWorld(seed) {
   let x = -20;
   while (x < VIEW_W + 40) {
     const w = randRange(rng, 46, 110);
-    far.push({ x, w, h: randRange(rng, 90, 210), lit: rng() });
+    far.push({ x, w, h: randRange(rng, 120, 250), lit: rng() });
     x += w + randRange(rng, 2, 14);
   }
   x = -30;
   while (x < VIEW_W + 60) {
     const w = randRange(rng, 70, 150);
-    near.push({ x, w, h: randRange(rng, 40, 110), lit: rng() });
+    near.push({ x, w, h: randRange(rng, 62, 158), lit: rng() });
     x += w + randRange(rng, 4, 22);
   }
   const clouds = [];
-  for (let i = 0; i < 9; i++) {
-    clouds.push({ x: rng() * VIEW_W, y: randRange(rng, 60, 300), w: randRange(rng, 180, 420), speed: randRange(rng, 6, 20), alpha: randRange(rng, 0.10, 0.22) });
+  for (let i = 0; i < 13; i++) {
+    clouds.push({ x: rng() * VIEW_W, y: randRange(rng, 56, 330), w: randRange(rng, 180, 460), speed: randRange(rng, 6, 22), alpha: randRange(rng, 0.12, 0.3) });
   }
   return { far, near, clouds, rain: [], streaks: [], time: 0 };
 }
@@ -39,9 +39,9 @@ export function tickWorld(world, dt, wind, rng) {
     if (c.x - c.w > VIEW_W) c.x = -c.w;
     if (c.x + c.w < 0) c.x = VIEW_W + c.w * 0.4;
   }
-  // Rain: fast slanted drops, recycled.
-  while (world.rain.length < 90) {
-    world.rain.push({ x: rng() * (VIEW_W + 200) - 100, y: rng() * VIEW_H, len: randRange(rng, 10, 22), speed: randRange(rng, 620, 900) });
+  // Rain: fast slanted drops in two depths, recycled.
+  while (world.rain.length < 150) {
+    world.rain.push({ x: rng() * (VIEW_W + 200) - 100, y: rng() * VIEW_H, len: randRange(rng, 10, 26), speed: randRange(rng, 620, 920) });
   }
   for (const r of world.rain) {
     r.y += r.speed * dt;
