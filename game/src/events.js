@@ -6,7 +6,7 @@ import { DAMAGE_SOURCES, ENEMIES } from './config.js';
 
 export function createEventLog() {
   return {
-    damage: { drone: 0, weaver: 0, carrier: 0, mothership: 0, collision: 0 },
+    damage: { drone: 0, weaver: 0, skimmer: 0, carrier: 0, mothership: 0, collision: 0 },
     lastSource: null, lastKiller: null,
     timeline: [], snapshots: [], snapTimer: 0,
   };
@@ -49,6 +49,7 @@ export function buildDiagnosis(G) {
   const tips = {
     drone: 'Tip: hail drones aim where you are — keep drifting sideways and dash through their volley.',
     weaver: 'Tip: weaver spread fans wide — slip between the outer shots to graze, never sit in the centre.',
+    skimmer: 'Tip: skimmers lock their lunge line before they dash — sidestep the telegraph, then punish the rest.',
     carrier: 'Tip: carriers burst in rings — stay mid-range, kill the drones they spawn first.',
     mothership: 'Tip: the mothership alternates rings and aimed fans — dash on the ring, weave on the fan.',
     collision: 'Tip: most collisions happen while chasing coins — let Magnet Coins do the fetching.',
