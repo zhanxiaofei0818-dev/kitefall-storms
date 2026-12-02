@@ -41,40 +41,75 @@ function drawSky(ctx, G) {
     ctx.fill();
   }
   ctx.globalAlpha = 1;
-  // Distant lightning glow pulses.
-  const pulse = Math.max(0, Math.sin(G.world.time * 0.37) - 0.93) * 8;
-  if (pulse > 0) {
-    ctx.fillStyle = `rgba(210,240,255,${Math.min(0.22, pulse * 0.2)})`;
-    ctx.fillRect(0, 0, VIEW_W, 300);
+  // Lightning: a brief sky flash with a jagged bolt, roughly every 17s.
+  const pulse = Math.pow(Math.max(0, Math.sin(G.world.time * 0.37)), 24) * 1.6;
+  if (pulse > 0.04) {
+    ctx.fillStyle = `rgba(210,240,255,${Math.min(0.3, pulse * 0.2)})`;
+    ctx.fillRect(0, 0, VIEW_W, 340);
+    const boltX = 180 + ((Math.floor(G.world.time * 2.7) * 331) % 900);
+    ctx.strokeStyle = `rgba(240,252,255,${Math.min(0.95, pulse * 0.7)})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(boltX, 92);
+    for (let i = 1; i <= 6; i++) {
+      ctx.lineTo(boltX + Math.sin(i * 2.3 + boltX) * 26, 92 + i * 44);
+    }
+    ctx.stroke();
+  }
+}
+
+function windowLit(b, col, row) {
+  // Deterministic per-window hash: the same windows stay lit every frame.
+  const h = Math.abs(Math.floor(b.x) * 7 + col * 131 + row * 197 + Math.floor(b.lit * 997)) % 9;
+  return h < 4;
+}
+
+function drawBuildingWindows(ctx, b, baseY, cellW, cellH, winW, winH, alpha) {
+  const cols = Math.max(1, Math.floor((b.w - 10) / cellW));
+  const rows = Math.max(1, Math.floor((b.h - 14) / cellH));
+  for (let c = 0; c < cols; c++) {
+    for (let r = 0; r < rows; r++) {
+      if (!windowLit(b, c, r)) continue;
+      ctx.fillStyle = `rgba(255,210,62,${alpha})`;
+      ctx.fillRect(b.x + 6 + c * cellW, baseY - b.h + 8 + r * cellH, winW, winH);
+    }
   }
 }
 
 function drawCity(ctx, G) {
   const baseY = VIEW_H - 58;
-  ctx.fillStyle = PALETTE.cityFar;
   for (const b of G.world.far) {
+    ctx.fillStyle = PALETTE.cityFar;
     ctx.fillRect(b.x, baseY - b.h, b.w, b.h);
-    if (b.lit > 0.4) {
-      ctx.fillStyle = 'rgba(255,210,62,0.5)';
-      ctx.fillRect(b.x + b.w * 0.3, baseY - b.h + 18, 5, 7);
-      ctx.fillRect(b.x + b.w * 0.6, baseY - b.h + 40, 5, 7);
-      ctx.fillStyle = PALETTE.cityFar;
+    drawBuildingWindows(ctx, b, baseY, 15, 20, 5, 7, 0.45);
+    if (b.lit > 0.72) {
+      ctx.strokeStyle = PALETTE.cityFar;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(b.x + b.w / 2, baseY - b.h);
+      ctx.lineTo(b.x + b.w / 2, baseY - b.h - 22);
+      ctx.stroke();
+      if (Math.sin(G.world.time * 2 + b.x) > 0) {
+        ctx.fillStyle = '#ff4d4d';
+        ctx.beginPath(); ctx.arc(b.x + b.w / 2, baseY - b.h - 24, 3.4, 0, Math.PI * 2); ctx.fill();
+      }
     }
   }
-  ctx.fillStyle = PALETTE.cityNear;
   for (const b of G.world.near) {
-    ctx.fillRect(b.x, baseY - b.h, b.w, b.h);
-    ctx.fillStyle = 'rgba(255,210,62,0.65)';
-    ctx.fillRect(b.x + b.w * 0.25, baseY - b.h + 14, 6, 8);
-    if (b.lit > 0.5) ctx.fillRect(b.x + b.w * 0.62, baseY - b.h + 30, 6, 8);
     ctx.fillStyle = PALETTE.cityNear;
+    ctx.fillRect(b.x, baseY - b.h, b.w, b.h);
+    drawBuildingWindows(ctx, b, baseY, 17, 22, 6, 8, 0.7);
   }
-  // Flood water at the city's feet, with ripples.
+  // Flood water at the city's feet, with ripples and window glints.
   ctx.fillStyle = PALETTE.flood;
   ctx.fillRect(0, baseY, VIEW_W, VIEW_H - baseY);
+  ctx.fillStyle = 'rgba(255,210,62,0.28)';
+  for (const b of G.world.near) {
+    if (b.lit > 0.45) ctx.fillRect(b.x + b.w * 0.3, baseY + 8, b.w * 0.22, 3);
+  }
   ctx.strokeStyle = 'rgba(190,240,255,0.35)';
   ctx.lineWidth = 2;
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 14; i++) {
     const rx = (i * 137 + Math.sin(G.world.time * 1.3 + i) * 14) % VIEW_W;
     ctx.beginPath();
     ctx.ellipse(rx, baseY + 16 + (i % 3) * 12, 22 + (i % 4) * 6, 4, 0, 0, Math.PI * 2);
@@ -89,13 +124,22 @@ function drawArenaFrame(ctx) {
 }
 
 function drawWeather(ctx, G) {
-  ctx.strokeStyle = 'rgba(205,238,255,0.4)';
   ctx.lineWidth = 1.6;
+  ctx.strokeStyle = 'rgba(205,238,255,0.28)';
   ctx.beginPath();
-  for (const r of G.world.rain) {
+  G.world.rain.forEach((r, i) => {
+    if (i % 2) return;
     ctx.moveTo(r.x, r.y);
     ctx.lineTo(r.x + G.wind.x * 0.02, r.y + r.len);
-  }
+  });
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(225,246,255,0.5)';
+  ctx.beginPath();
+  G.world.rain.forEach((r, i) => {
+    if (!(i % 2)) return;
+    ctx.moveTo(r.x, r.y);
+    ctx.lineTo(r.x + G.wind.x * 0.02, r.y + r.len);
+  });
   ctx.stroke();
   ctx.strokeStyle = 'rgba(255,255,255,0.55)';
   ctx.lineWidth = 3;
@@ -150,10 +194,10 @@ export function drawKiteShape(ctx, x, y, angle, scale, tailPhase, ghost) {
 function drawKite(ctx, G) {
   const p = G.player;
   const blink = p.invuln > 0 && p.dashTimer <= 0 && Math.floor(G.world.time * 14) % 2 === 0;
-  if (!blink) drawKiteShape(ctx, p.x, p.y, p.angle, 1.32, p.tailPhase, false);
+  if (!blink) drawKiteShape(ctx, p.x, p.y, p.angle, 1.48, p.tailPhase, false);
   // Wing kite companion.
   if (upgradeLevel(G, 'wing') > 0) {
-    drawKiteShape(ctx, p.x - 44, p.y + 30 + Math.sin(p.tailPhase * 1.4) * 4, p.angle, 0.62, p.tailPhase + 2, false);
+    drawKiteShape(ctx, p.x - 48, p.y + 34 + Math.sin(p.tailPhase * 1.4) * 4, p.angle, 0.7, p.tailPhase + 2, false);
   }
   // Shield ring.
   if (p.shieldBlocks > 0) {
@@ -182,6 +226,18 @@ function drawKite(ctx, G) {
 }
 
 function drawEnemy(ctx, e, G) {
+  // Skimmer telegraph: the locked lunge line, drawn under the hull.
+  if (e.type === 'skimmer' && e.state === 'windup') {
+    const blink = Math.floor(G.world.time * 16) % 2 === 0;
+    ctx.strokeStyle = blink ? 'rgba(255,77,77,0.85)' : 'rgba(255,77,77,0.4)';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([10, 8]);
+    ctx.beginPath();
+    ctx.moveTo(e.x + Math.cos(e.lungeAngle) * 20, e.y + Math.sin(e.lungeAngle) * 20);
+    ctx.lineTo(e.x + Math.cos(e.lungeAngle) * 360, e.y + Math.sin(e.lungeAngle) * 360);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
   ctx.save();
   ctx.translate(e.x, e.y);
   const flash = e.hitFlash > 0.4;
@@ -202,6 +258,7 @@ function drawEnemy(ctx, e, G) {
   } else if (e.type === 'weaver') {
     // Violet finned weaver with a spread fan.
     ctx.rotate(Math.atan2(e.vy, e.vx) || 0);
+    ctx.scale(e.radius / 19, e.radius / 19);
     ctx.fillStyle = flash ? '#ffffff' : PALETTE.weaver;
     ctx.beginPath();
     ctx.moveTo(20, 0); ctx.lineTo(-6, 16); ctx.lineTo(-16, 4); ctx.lineTo(-16, -4); ctx.lineTo(-6, -16);
@@ -210,8 +267,24 @@ function drawEnemy(ctx, e, G) {
     ctx.beginPath(); ctx.arc(4, 0, 6, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#ffe9ff';
     ctx.beginPath(); ctx.arc(4, 0, 2.4, 0, Math.PI * 2); ctx.fill();
+  } else if (e.type === 'skimmer') {
+    // Sleek sleet dart: ice hull, swept fins, red eye. Points along its
+    // velocity — or along the locked lunge line while winding up.
+    const facing = e.state === 'windup' || e.state === 'lunge' ? e.lungeAngle : (Math.atan2(e.vy, e.vx) || 0);
+    ctx.rotate(facing);
+    ctx.scale(e.radius / 17, e.radius / 17);
+    ctx.fillStyle = flash ? '#ffffff' : PALETTE.skimmer;
+    ctx.beginPath();
+    ctx.moveTo(24, 0); ctx.lineTo(2, 7); ctx.lineTo(-14, 14); ctx.lineTo(-9, 3); ctx.lineTo(-16, 0); ctx.lineTo(-9, -3); ctx.lineTo(-14, -14); ctx.lineTo(2, -7);
+    ctx.closePath(); ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = PALETTE.skimmerDark; ctx.stroke();
+    ctx.fillStyle = PALETTE.skimmerDark;
+    ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-4, 4); ctx.lineTo(-4, -4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = e.state === 'windup' ? '#ff4d4d' : '#e8442e';
+    ctx.beginPath(); ctx.arc(6, 0, 3.4, 0, Math.PI * 2); ctx.fill();
   } else if (e.type === 'carrier') {
     // Slate hexagon carrier with hangar lights.
+    ctx.scale(e.radius / 42, e.radius / 42);
     ctx.fillStyle = flash ? '#dfeaf2' : PALETTE.carrier;
     ctx.beginPath();
     for (let i = 0; i < 6; i++) {
@@ -227,7 +300,9 @@ function drawEnemy(ctx, e, G) {
     ctx.fillStyle = '#ff4d4d';
     ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
   } else {
-    // The mothership: a wide storm hull with a red core.
+    // The mothership: a wide storm hull with a red core, scaled to its
+    // radius so the boss fills the top of the arena.
+    ctx.scale(e.radius / 86, e.radius / 86);
     ctx.fillStyle = flash ? '#dfeaf2' : PALETTE.mothership;
     ctx.beginPath();
     ctx.moveTo(-96, 6); ctx.lineTo(-58, -30); ctx.lineTo(58, -30); ctx.lineTo(96, 6); ctx.lineTo(60, 34); ctx.lineTo(-60, 34);
@@ -237,6 +312,15 @@ function drawEnemy(ctx, e, G) {
     ctx.fillRect(-70, -12, 140, 20);
     ctx.fillStyle = PALETTE.gold;
     for (let i = -3; i <= 3; i++) ctx.fillRect(i * 18 - 3, -6, 6, 7);
+    // Side turrets and hangar stripes.
+    ctx.fillStyle = '#2c4157';
+    ctx.beginPath(); ctx.arc(-78, 12, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(78, 12, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ff4d4d';
+    ctx.beginPath(); ctx.arc(-78, 12, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(78, 12, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,210,62,0.55)';
+    ctx.fillRect(-58, 26, 116, 4);
     ctx.fillStyle = '#ff4d4d';
     ctx.beginPath(); ctx.arc(0, 16, 13 + Math.sin(G.world.time * 4) * 2, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#ffd9d9';
@@ -264,16 +348,31 @@ function drawEnemy(ctx, e, G) {
 
 function drawEnemyBullets(ctx, G) {
   for (const b of G.enemyBullets) {
+    // Motion streak behind the hail pellet, longer for fast skimmer shots.
+    ctx.strokeStyle = 'rgba(255,77,109,0.4)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(b.x - b.vx * 0.055, b.y - b.vy * 0.055);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
     ctx.fillStyle = 'rgba(255,77,109,0.35)';
-    ctx.beginPath(); ctx.arc(b.x, b.y, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(b.x, b.y, 12, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#ff4d6d';
-    ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(b.x, b.y, 7, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#fff0f3';
-    ctx.beginPath(); ctx.arc(b.x, b.y, 2.4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(b.x, b.y, 2.8, 0, Math.PI * 2); ctx.fill();
   }
 }
 
 function drawDarts(ctx, G) {
+  ctx.strokeStyle = 'rgba(255,243,214,0.45)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (const d of G.darts) {
+    ctx.moveTo(d.x - d.vx * 0.035, d.y - d.vy * 0.035);
+    ctx.lineTo(d.x, d.y);
+  }
+  ctx.stroke();
   ctx.fillStyle = PALETTE.kitePaper;
   ctx.strokeStyle = PALETTE.kiteRed;
   ctx.lineWidth = 1.6;
@@ -283,7 +382,7 @@ function drawDarts(ctx, G) {
     ctx.translate(d.x, d.y);
     ctx.rotate(a);
     ctx.beginPath();
-    ctx.moveTo(10, 0); ctx.lineTo(-7, 4.5); ctx.lineTo(-4, 0); ctx.lineTo(-7, -4.5);
+    ctx.moveTo(11, 0); ctx.lineTo(-8, 5); ctx.lineTo(-4.5, 0); ctx.lineTo(-8, -5);
     ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
   }
@@ -315,8 +414,14 @@ function drawPickups(ctx, G) {
 function drawParticles(ctx, G) {
   for (const pt of G.particles) {
     ctx.globalAlpha = Math.max(0, Math.min(1, pt.life * 2.4));
-    ctx.fillStyle = pt.color;
-    ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); ctx.fill();
+    if (pt.ring) {
+      ctx.strokeStyle = pt.color;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.stroke();
+    } else {
+      ctx.fillStyle = pt.color;
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); ctx.fill();
+    }
   }
   ctx.globalAlpha = 1;
 }
