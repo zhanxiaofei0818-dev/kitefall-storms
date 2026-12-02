@@ -96,6 +96,7 @@ export function damageKite(G, source, killerType, fromX, fromY) {
   p.knockY = dy / len * 340;
   G.comboMeter = Math.max(0, G.comboMeter - 30);
   G.stormRun.hullHits += 1;
+  G.stats.damageTaken += 1;
   recordDamage(G.events, G.runTime, source, killerType);
   G.audio.hurt();
   G.spawnFloater(p.x, p.y - 36, 'HULL HIT!', '#ff6b6b');
