@@ -63,6 +63,12 @@ G.spawnParticles = (x, y, count, color, speed) => {
     G.particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, color, size: randRange(G.rng, 2, 4.5), life: randRange(G.rng, 0.3, 0.7) });
   }
 };
+G.spawnRing = (x, y, color, speed = 200) => {
+  G.particles.push({ x, y, vx: 0, vy: 0, color, size: 3, life: 0.55, ring: true, r: 8, vr: speed });
+};
+G.spawnTrail = (x, y, color) => {
+  G.particles.push({ x: x + randRange(G.rng, -3, 3), y: y + randRange(G.rng, -3, 3), vx: randRange(G.rng, -14, 14), vy: randRange(G.rng, -14, 14), color, size: randRange(G.rng, 1.8, 3.2), life: randRange(G.rng, 0.25, 0.45) });
+};
 G.spawnPickup = (x, y, kind) => {
   G.pickups.push({ x, y, kind, life: 9, bob: G.rng() * 6 });
 };
@@ -205,9 +211,10 @@ function tickTitleDemo(dt) {
     fireDarts(G);
   }
   G.demoTimer -= dt;
-  if (G.demoTimer <= 0 && G.enemies.length < 6) {
+  if (G.demoTimer <= 0 && G.enemies.length < 7) {
     G.demoTimer = 1.1;
-    spawnEnemy(G, G.rng() < 0.3 ? 'weaver' : 'drone');
+    const roll = G.rng();
+    spawnEnemy(G, roll < 0.18 ? 'skimmer' : roll < 0.48 ? 'weaver' : 'drone');
   }
   tickEnemies(G, dt);
   tickDarts(G, dt);
@@ -346,6 +353,9 @@ window.__game = {
       settlement: G.lastSettlement ? { stars: G.lastSettlement.stars, coins: G.lastSettlement.coinsEarned } : null,
       replayActive: G.replay.active, snapshots: G.events.snapshots.length,
       darts: G.darts.length, enemyBullets: G.enemyBullets.length, pickups: G.pickups.length,
+      particles: G.particles.length, damageTaken: G.stats.damageTaken,
+      skimmerState: (G.enemies.find((e) => e.type === 'skimmer') || {}).state || null,
+      skimmerBullets: G.enemyBullets.filter((b) => b.source === 'skimmer').length,
       muted: G.audio.muted,
     };
   },
