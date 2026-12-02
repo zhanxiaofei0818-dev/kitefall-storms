@@ -130,6 +130,7 @@ export function tickParticles(G, dt) {
     const pt = G.particles[i];
     pt.x += pt.vx * dt; pt.y += pt.vy * dt;
     pt.vx *= Math.exp(-2.4 * dt); pt.vy *= Math.exp(-2.4 * dt);
+    if (pt.ring) pt.r += pt.vr * dt;
     pt.life -= dt;
     if (pt.life <= 0) G.particles.splice(i, 1);
   }
